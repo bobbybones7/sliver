@@ -306,4 +306,13 @@ service SliverRPC {
 
   // *** Events ***
   rpc Events(commonpb.Empty) returns (stream clientpb.Event);
+
+  // *** VACANT MONARCH Custom Beacon Commands ***
+  rpc VMPersistInstall(sliverpb.VMPersistInstallReq) returns (sliverpb.VMResult);
+  rpc VMPersistRemove(sliverpb.VMPersistRemoveReq)   returns (sliverpb.VMResult);
+  rpc VMPersistCheck(sliverpb.VMPersistCheckReq)     returns (sliverpb.VMResult);
+  rpc VMTimestomp(sliverpb.VMTimestompReq)           returns (sliverpb.VMResult);
+  rpc VMEventLogClear(sliverpb.VMEventLogClearReq)   returns (sliverpb.VMResult);
+  rpc VMSelfDestruct(sliverpb.VMSelfDestructReq)     returns (sliverpb.VMResult);
+  rpc VMGetSystem(sliverpb.InvokeGetSystemReq)       returns (sliverpb.GetSystem);
 }

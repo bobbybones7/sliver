@@ -1397,3 +1397,44 @@ message StartServiceByNameReq {
 
   commonpb.Request Request = 9;
 }
+
+// *** VACANT MONARCH Custom Beacon Commands ***
+
+message VMPersistInstallReq {
+  int32 Method = 1;  // 0=registry run key, 1=scheduled task
+  string Path = 2;   // binary path; empty = current exe
+  commonpb.Request Request = 9;
+}
+
+message VMPersistRemoveReq {
+  int32 Method = 1;  // 0=registry, 1=scheduled task
+  commonpb.Request Request = 9;
+}
+
+message VMPersistCheckReq {
+  int32 Method = 1;  // 0=registry, 1=scheduled task
+  commonpb.Request Request = 9;
+}
+
+message VMTimestompReq {
+  string Path = 1;
+  int64 CreationTime = 2;    // FILETIME (0 = unchanged)
+  int64 LastAccessTime = 3;
+  int64 LastWriteTime = 4;
+  int64 ChangeTime = 5;
+  commonpb.Request Request = 9;
+}
+
+message VMEventLogClearReq {
+  string Channel = 1;  // "Security", "System", or "Application"
+  commonpb.Request Request = 9;
+}
+
+message VMSelfDestructReq {
+  commonpb.Request Request = 9;
+}
+
+message VMResult {
+  string Output = 1;
+  commonpb.Response Response = 9;
+}

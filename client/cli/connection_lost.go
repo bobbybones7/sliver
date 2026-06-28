@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 
+	"github.com/bishopfox/sliver/client/console"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/connectivity"
 )
@@ -20,6 +21,7 @@ func handleConnectionLost(ln *grpc.ClientConn) {
 		// newState will be "Idle" if the connection is lost.
 		if newState == connectivity.Idle {
 			fmt.Println("\nLost connection to server. Exiting now.")
+			console.ResetTerminalInputModes()
 			os.Exit(1)
 		}
 	}

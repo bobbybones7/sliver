@@ -109,8 +109,8 @@ type SliverClient struct {
 	// can be swapped on server switch to avoid breaking io.MultiWriter/io.Copy.
 	jsonRemoteWriter      *optionalRemoteWriter
 	asciicastRemoteWriter *optionalRemoteWriter
-	jsonRemoteStream      rpcpb.SliverRPC_ClientLogClient
-	asciicastRemoteStream rpcpb.SliverRPC_ClientLogClient
+	jsonRemoteStream      *ConsoleClientLogger
+	asciicastRemoteStream *ConsoleClientLogger
 }
 
 // NewConsole creates the sliver client (and console), creating menus and prompts.
@@ -176,6 +176,9 @@ func NewConsole(isServer bool) *SliverClient {
 // If run is true, the console application is started, making this call blocking. Otherwise, commands and
 // RPC connection are bound to the console (making the console ready to run), but the console does not start.
 func StartClient(con *SliverClient, rpc rpcpb.SliverRPCClient, grpcConn *grpc.ClientConn, details *ConnectionDetails, serverCmds, sliverCmds console.Commands, run bool, rcScript string) error {
+	resetTerminalInputModes()
+	defer resetTerminalInputModes()
+
 	con.IsCLI = !run
 	con.serverCmds = serverCmds
 	con.sliverCmds = sliverCmds

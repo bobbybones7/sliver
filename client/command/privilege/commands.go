@@ -74,10 +74,10 @@ func Commands(con *console.SliverClient) []*cobra.Command {
 			GetSystemCmd(cmd, con, args)
 		},
 		GroupID:     consts.PrivilegesHelpGroup,
-		Annotations: flags.RestrictTargets(consts.WindowsCmdsFilter, consts.SessionCmdsFilter),
+		Annotations: flags.RestrictTargets(consts.WindowsCmdsFilter),
 	}
 	flags.Bind("", false, getSystemCmd, func(f *pflag.FlagSet) {
-		f.StringP("process", "p", "spoolsv.exe", "SYSTEM process to inject into")
+		f.StringP("process", "p", "spoolsv.exe", "SYSTEM process to inject into (session mode only)")
 		f.Int64P("timeout", "t", flags.DefaultTimeout, "grpc timeout in seconds")
 	})
 
@@ -175,5 +175,114 @@ func Commands(con *console.SliverClient) []*cobra.Command {
 		f.Int64P("timeout", "t", flags.DefaultTimeout, "grpc timeout in seconds")
 	})
 
-	return []*cobra.Command{runAsCmd, impersonateCmd, revToSelfCmd, makeTokenCmd, getSystemCmd, chtimesCmd, chmodCmd, chownCmd, getprivsCmd}
+	// --- VACANT MONARCH custom beacon commands ---
+
+	vmPersistInstallCmd := &cobra.Command{
+		Use:   "vm-persist-install",
+		Short: "Install persistence on the beacon (registry run key or scheduled task)",
+		Long:  "Install persistence via registry HKCU Run key (method=registry) or scheduled task (method=task).",
+		Run: func(cmd *cobra.Command, args []string) {
+			VMPersistInstallCmd(cmd, con, args)
+		},
+		GroupID:     consts.PrivilegesHelpGroup,
+		Annotations: flags.RestrictTargets(consts.WindowsCmdsFilter, consts.BeaconCmdsFilter),
+	}
+	flags.Bind("", false, vmPersistInstallCmd, func(f *pflag.FlagSet) {
+		f.StringP("method", "m", "registry", "persistence method: registry or task")
+		f.StringP("path", "p", "", "binary path to persist (default: current exe)")
+		f.Int64P("timeout", "t", flags.DefaultTimeout, "grpc timeout in seconds")
+	})
+
+	vmPersistRemoveCmd := &cobra.Command{
+		Use:   "vm-persist-remove",
+		Short: "Remove persistence entry installed by vm-persist-install",
+		Run: func(cmd *cobra.Command, args []string) {
+			VMPersistRemoveCmd(cmd, con, args)
+		},
+		GroupID:     consts.PrivilegesHelpGroup,
+		Annotations: flags.RestrictTargets(consts.WindowsCmdsFilter, consts.BeaconCmdsFilter),
+	}
+	flags.Bind("", false, vmPersistRemoveCmd, func(f *pflag.FlagSet) {
+		f.StringP("method", "m", "registry", "persistence method: registry or task")
+		f.Int64P("timeout", "t", flags.DefaultTimeout, "grpc timeout in seconds")
+	})
+
+	vmPersistCheckCmd := &cobra.Command{
+		Use:   "vm-persist-check",
+		Short: "Check whether persistence is installed on the beacon",
+		Run: func(cmd *cobra.Command, args []string) {
+			VMPersistCheckCmd(cmd, con, args)
+		},
+		GroupID:     consts.PrivilegesHelpGroup,
+		Annotations: flags.RestrictTargets(consts.WindowsCmdsFilter, consts.BeaconCmdsFilter),
+	}
+	flags.Bind("", false, vmPersistCheckCmd, func(f *pflag.FlagSet) {
+		f.StringP("method", "m", "registry", "persistence method: registry or task")
+		f.Int64P("timeout", "t", flags.DefaultTimeout, "grpc timeout in seconds")
+	})
+
+	vmTimestompCmd := &cobra.Command{
+		Use:   "vm-timestomp",
+		Short: "Modify file timestamps via NtSetInformationFile (anti-forensics)",
+		Run: func(cmd *cobra.Command, args []string) {
+			VMTimestompCmd(cmd, con, args)
+		},
+		GroupID:     consts.PrivilegesHelpGroup,
+		Annotations: flags.RestrictTargets(consts.WindowsCmdsFilter, consts.BeaconCmdsFilter),
+	}
+	flags.Bind("", false, vmTimestompCmd, func(f *pflag.FlagSet) {
+		f.StringP("path", "p", "", "path to file to timestomp (use forward slashes or double-backslashes)")
+		f.StringP("time", "T", "", "timestamp to set in RFC3339 format (default: 0 = leave unchanged)")
+		f.Int64P("timeout", "t", flags.DefaultTimeout, "grpc timeout in seconds")
+	})
+
+	vmEventLogClearCmd := &cobra.Command{
+		Use:   "vm-eventlog-clear",
+		Short: "Clear a Windows event log channel (Security, System, or Application)",
+		Run: func(cmd *cobra.Command, args []string) {
+			VMEventLogClearCmd(cmd, con, args)
+		},
+		GroupID:     consts.PrivilegesHelpGroup,
+		Annotations: flags.RestrictTargets(consts.WindowsCmdsFilter, consts.BeaconCmdsFilter),
+	}
+	flags.Bind("", false, vmEventLogClearCmd, func(f *pflag.FlagSet) {
+		f.StringP("channel", "c", "Security", "event log channel: Security, System, or Application")
+		f.Int64P("timeout", "t", flags.DefaultTimeout, "grpc timeout in seconds")
+	})
+
+	vmSelfDestructCmd := &cobra.Command{
+		Use:   "vm-self-destruct",
+		Short: "Remove persistence and delete the implant binary (requires --force)",
+		Run: func(cmd *cobra.Command, args []string) {
+			VMSelfDestructCmd(cmd, con, args)
+		},
+		GroupID:     consts.PrivilegesHelpGroup,
+		Annotations: flags.RestrictTargets(consts.WindowsCmdsFilter, consts.BeaconCmdsFilter),
+	}
+	flags.Bind("", false, vmSelfDestructCmd, func(f *pflag.FlagSet) {
+		f.BoolP("force", "f", false, "confirm self-destruct (required)")
+		f.Int64P("timeout", "t", flags.DefaultTimeout, "grpc timeout in seconds")
+	})
+
+	vmExecuteBofCmd := &cobra.Command{
+		Use:   "vm-execute-bof",
+		Short: "Execute a COFF BOF file in-process via the built-in BOF loader",
+		Run: func(cmd *cobra.Command, args []string) {
+			VMExecuteBofCmd(cmd, con, args)
+		},
+		GroupID:     consts.PrivilegesHelpGroup,
+		Annotations: flags.RestrictTargets(consts.WindowsCmdsFilter, consts.BeaconCmdsFilter),
+	}
+	flags.Bind("", false, vmExecuteBofCmd, func(f *pflag.FlagSet) {
+		f.StringP("file", "f", "", "path to COFF BOF .o file on the operator machine")
+		f.Int64P("timeout", "t", flags.DefaultTimeout, "grpc timeout in seconds")
+	})
+
+	return []*cobra.Command{
+		runAsCmd, impersonateCmd, revToSelfCmd, makeTokenCmd, getSystemCmd,
+		chtimesCmd, chmodCmd, chownCmd, getprivsCmd,
+		vmPersistInstallCmd, vmPersistRemoveCmd, vmPersistCheckCmd,
+		vmTimestompCmd, vmEventLogClearCmd, vmSelfDestructCmd,
+		vmExecuteBofCmd,
+	}
 }

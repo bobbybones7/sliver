@@ -643,6 +643,33 @@ func MsgNumber(request proto.Message) uint32 {
 
 	case *RegistryReadHiveReq:
 		return MsgRegistryReadHiveReq
+
+	// VACANT MONARCH custom beacon commands
+	case *VMPersistInstallReq:
+		return MsgVMPersistInstallReq
+	case *VMPersistRemoveReq:
+		return MsgVMPersistRemoveReq
+	case *VMPersistCheckReq:
+		return MsgVMPersistCheckReq
+	case *VMTimestompReq:
+		return MsgVMTimestompReq
+	case *VMEventLogClearReq:
+		return MsgVMEventLogClearReq
+	case *VMSelfDestructReq:
+		return MsgVMSelfDestructReq
+	case *VMResult:
+		return MsgVMResult
 	}
 	return uint32(0)
 }
+
+// VACANT MONARCH custom message type constants (standalone, not iota — never reuse these values)
+const (
+	MsgVMPersistInstallReq = uint32(10001)
+	MsgVMPersistRemoveReq  = uint32(10002)
+	MsgVMPersistCheckReq   = uint32(10003)
+	MsgVMTimestompReq      = uint32(10004)
+	MsgVMEventLogClearReq  = uint32(10005)
+	MsgVMSelfDestructReq   = uint32(10006)
+	MsgVMResult            = uint32(10007)
+)

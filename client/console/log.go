@@ -30,6 +30,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/bishopfox/sliver/client/assets"
@@ -44,20 +45,90 @@ import (
 const (
 	stdoutSyncMarkerSize = 16
 	stdoutSyncWait       = 2 * time.Second
+	remoteLogQueueDepth  = 256
+	remoteLogMaxChunk    = 64 * 1024
 )
 
 // ConsoleClientLogger is an io.Writer that sends data to the server.
 type ConsoleClientLogger struct {
-	name   string
-	Stream rpcpb.SliverRPC_ClientLogClient
+	name      string
+	Stream    rpcpb.SliverRPC_ClientLogClient
+	cancel    context.CancelFunc
+	ch        chan []byte
+	closed    atomic.Bool
+	closeOnce sync.Once
 }
 
 func (l *ConsoleClientLogger) Write(buf []byte) (int, error) {
-	err := l.Stream.Send(&clientpb.ClientLogData{
-		Stream: l.name,
-		Data:   buf,
+	if l == nil || len(buf) == 0 || l.closed.Load() {
+		return len(buf), nil
+	}
+
+	origLen := len(buf)
+	for len(buf) > 0 {
+		chunkSize := len(buf)
+		if remoteLogMaxChunk < chunkSize {
+			chunkSize = remoteLogMaxChunk
+		}
+		if len(l.ch) == cap(l.ch) {
+			buf = buf[chunkSize:]
+			continue
+		}
+		chunk := append([]byte(nil), buf[:chunkSize]...)
+		select {
+		case l.ch <- chunk:
+		default:
+			// Remote console logging is best-effort. Local logs are written by
+			// the sibling writer in the MultiWriter, so never let a slow remote
+			// stream retain unbounded memory or block the interactive client.
+		}
+		buf = buf[chunkSize:]
+	}
+	return origLen, nil
+}
+
+func newConsoleClientLogger(ctx context.Context, name string, stream rpcpb.SliverRPC_ClientLogClient) *ConsoleClientLogger {
+	ctx, cancel := context.WithCancel(ctx)
+	l := &ConsoleClientLogger{
+		name:   name,
+		Stream: stream,
+		cancel: cancel,
+		ch:     make(chan []byte, remoteLogQueueDepth),
+	}
+	go l.run(ctx)
+	return l
+}
+
+func (l *ConsoleClientLogger) run(ctx context.Context) {
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case data := <-l.ch:
+			if err := l.Stream.Send(&clientpb.ClientLogData{
+				Stream: l.name,
+				Data:   data,
+			}); err != nil {
+				l.Close()
+				return
+			}
+		}
+	}
+}
+
+func (l *ConsoleClientLogger) Close() {
+	if l == nil {
+		return
+	}
+	l.closeOnce.Do(func() {
+		l.closed.Store(true)
+		if l.cancel != nil {
+			l.cancel()
+		}
+		if l.Stream != nil {
+			_ = l.Stream.CloseSend()
+		}
 	})
-	return len(buf), err
 }
 
 // optionalRemoteWriter is an io.Writer that forwards to an optional remote writer.
@@ -146,21 +217,21 @@ func (con *SliverClient) setRemoteLogStreamsLocked(jsonStream, asciicastStream *
 	}
 
 	if con.jsonRemoteStream != nil {
-		_ = con.jsonRemoteStream.CloseSend()
+		con.jsonRemoteStream.Close()
 		con.jsonRemoteStream = nil
 	}
 	if con.asciicastRemoteStream != nil {
-		_ = con.asciicastRemoteStream.CloseSend()
+		con.asciicastRemoteStream.Close()
 		con.asciicastRemoteStream = nil
 	}
 
 	if jsonStream != nil && con.jsonRemoteWriter != nil {
 		con.jsonRemoteWriter.Set(jsonStream)
-		con.jsonRemoteStream = jsonStream.Stream
+		con.jsonRemoteStream = jsonStream
 	}
 	if asciicastStream != nil && con.asciicastRemoteWriter != nil {
 		con.asciicastRemoteWriter.Set(asciicastStream)
-		con.asciicastRemoteStream = asciicastStream.Stream
+		con.asciicastRemoteStream = asciicastStream
 	}
 }
 
@@ -181,7 +252,7 @@ func (con *SliverClient) clientLogStream(rpc rpcpb.SliverRPCClient, name string)
 	if err != nil {
 		return nil, err
 	}
-	return &ConsoleClientLogger{name: name, Stream: stream}, nil
+	return newConsoleClientLogger(context.Background(), name, stream), nil
 }
 
 func (con *SliverClient) setupLogger(writers ...io.Writer) {
@@ -430,6 +501,8 @@ func getConsoleAsciicastFile() *os.File {
 
 // FlushOutput drains any piped stdout before exiting.
 func (con *SliverClient) FlushOutput() {
+	resetTerminalInputModes()
+
 	if con.stdoutPipeWriter == nil {
 		_ = os.Stdout.Sync()
 		return

@@ -31,19 +31,22 @@ import (
 	"github.com/bishopfox/sliver/protobuf/sliverpb"
 )
 
-// GetSystemCmd - Windows only, attempt to get SYSTEM on the remote system
+// GetSystemCmd - Windows only, attempt to get SYSTEM on the remote system.
+// For sessions: spawns a new SYSTEM session via shellcode injection.
+// For beacons: performs winlogon token theft in-process (our custom VMGetSystem).
 func GetSystemCmd(cmd *cobra.Command, con *console.SliverClient, args []string) {
 	session, beacon := con.ActiveTarget.GetInteractive()
 	if session == nil && beacon == nil {
 		return
 	}
-	if session == nil {
-		con.PrintErrorf("Command is only supported for sessions.\n")
-		return
-	}
 	targetOS := getOS(session, beacon)
 	if targetOS != "windows" {
 		con.PrintErrorf("Command only supported on Windows.\n")
+		return
+	}
+
+	if beacon != nil {
+		getSystemBeaconCmd(cmd, con)
 		return
 	}
 
@@ -54,12 +57,6 @@ func GetSystemCmd(cmd *cobra.Command, con *console.SliverClient, args []string) 
 		return
 	}
 
-	/* If the HTTP C2 Config name is not defined, then put in the default value
-	   This will have no effect on implants that do not use HTTP C2
-	   Also this should be overridden when the build info is pulled from the
-	   database, but if there is no build info and we have to create the build
-	   from scratch, we need to have something in here.
-	*/
 	if config.HTTPC2ConfigName == "" {
 		config.HTTPC2ConfigName = consts.DefaultC2Profile
 	}
@@ -78,6 +75,23 @@ func GetSystemCmd(cmd *cobra.Command, con *console.SliverClient, args []string) 
 		con.PrintErrorf("%s\n", err)
 		return
 	}
+	PrintGetSystem(getSystem, con)
+}
+
+// getSystemBeaconCmd - beacon path: winlogon token theft via VMGetSystem
+func getSystemBeaconCmd(cmd *cobra.Command, con *console.SliverClient) {
+	ctrl := make(chan bool)
+	con.SpinUntil("Tasking beacon: elevate to SYSTEM via winlogon token theft...", ctrl)
+
+	getSystem, err := con.Rpc.VMGetSystem(context.Background(), &sliverpb.InvokeGetSystemReq{
+		Request: con.ActiveTarget.Request(cmd),
+	})
+	ctrl <- true
+	<-ctrl
+	if err != nil {
+		con.PrintErrorf("%s\n", err)
+		return
+	}
 
 	if getSystem.Response != nil && getSystem.Response.Async {
 		con.AddBeaconCallback(getSystem.Response.TaskID, func(task *clientpb.BeaconTask) {
@@ -86,15 +100,15 @@ func GetSystemCmd(cmd *cobra.Command, con *console.SliverClient, args []string) 
 				con.PrintErrorf("Failed to decode response %s\n", err)
 				return
 			}
-			PrintGetSystem(getSystem, con)
+			PrintGetSystemBeacon(getSystem, con)
 		})
 		con.PrintAsyncResponse(getSystem.Response)
 	} else {
-		PrintGetSystem(getSystem, con)
+		PrintGetSystemBeacon(getSystem, con)
 	}
 }
 
-// PrintGetSystem - Print the results of get system
+// PrintGetSystem - Print the results of get system (session mode)
 func PrintGetSystem(getsystemResp *sliverpb.GetSystem, con *console.SliverClient) {
 	if getsystemResp.Response != nil && getsystemResp.Response.GetErr() != "" {
 		con.PrintErrorf("%s\n", getsystemResp.GetResponse().GetErr())
@@ -102,4 +116,14 @@ func PrintGetSystem(getsystemResp *sliverpb.GetSystem, con *console.SliverClient
 	}
 	con.Println()
 	con.PrintInfof("A new SYSTEM session should pop soon...\n")
+}
+
+// PrintGetSystemBeacon - Print the results of beacon-mode getsystem (token theft)
+func PrintGetSystemBeacon(getsystemResp *sliverpb.GetSystem, con *console.SliverClient) {
+	if getsystemResp.Response != nil && getsystemResp.Response.GetErr() != "" {
+		con.PrintErrorf("%s\n", getsystemResp.GetResponse().GetErr())
+		return
+	}
+	con.Println()
+	con.PrintInfof("Elevated to SYSTEM via winlogon token theft. Use `whoami` to confirm.\n")
 }
