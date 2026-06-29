@@ -3,6 +3,7 @@ package privilege
 import (
 	"context"
 	"os"
+	"path/filepath"
 
 	"github.com/bishopfox/sliver/client/console"
 	"github.com/bishopfox/sliver/protobuf/clientpb"
@@ -23,6 +24,12 @@ func VMExecuteBofCmd(cmd *cobra.Command, con *console.SliverClient, args []strin
 	if filePath == "" {
 		con.PrintErrorf("Usage: vm-execute-bof --file <path-to-bof.o>\n")
 		return
+	}
+
+	lootDir, _ := cmd.Flags().GetString("loot-dir")
+	if lootDir == "" {
+		home, _ := os.UserHomeDir()
+		lootDir = filepath.Join(home, "SamSec", "loot")
 	}
 
 	bofBytes, err := os.ReadFile(filePath)
@@ -57,6 +64,7 @@ func VMExecuteBofCmd(cmd *cobra.Command, con *console.SliverClient, args []strin
 				output := resp.Response.GetErr()
 				if output != "" {
 					con.PrintInfof("BOF output:\n%s\n", output)
+					saveLoot(output, lootDir, con)
 				} else {
 					con.PrintInfof("BOF completed (no output)\n")
 				}

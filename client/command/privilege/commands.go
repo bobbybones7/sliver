@@ -275,6 +275,7 @@ func Commands(con *console.SliverClient) []*cobra.Command {
 	}
 	flags.Bind("", false, vmExecuteBofCmd, func(f *pflag.FlagSet) {
 		f.StringP("file", "f", "", "path to COFF BOF .o file on the operator machine")
+		f.String("loot-dir", "", "directory to auto-save loot files (default: ~/SamSec/loot)")
 		f.Int64P("timeout", "t", flags.DefaultTimeout, "grpc timeout in seconds")
 	})
 
