@@ -26,7 +26,6 @@ import (
 
 	"github.com/jedib0t/go-pretty/v6/table"
 	"github.com/spf13/cobra"
-	"golang.org/x/term"
 
 	"github.com/bishopfox/sliver/client/command/kill"
 	"github.com/bishopfox/sliver/client/command/settings"
@@ -117,10 +116,7 @@ func PrintBeacons(beacons []*clientpb.Beacon, filter string, filterRegex *regexp
 }
 
 func renderBeacons(beacons []*clientpb.Beacon, filter string, filterRegex *regexp.Regexp, con *console.SliverClient) table.Writer {
-	width, _, err := term.GetSize(0)
-	if err != nil {
-		width = 999
-	}
+	width, _ := console.SafeTerminalSize(0, 120, 30)
 
 	tw := table.NewWriter()
 	tw.SetStyle(settings.GetTableStyle(con))

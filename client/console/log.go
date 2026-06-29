@@ -47,6 +47,10 @@ const (
 	stdoutSyncWait       = 2 * time.Second
 	remoteLogQueueDepth  = 256
 	remoteLogMaxChunk    = 64 * 1024
+	minTerminalWidth     = 40
+	maxTerminalWidth     = 300
+	minTerminalHeight    = 10
+	maxTerminalHeight    = 120
 )
 
 // ConsoleClientLogger is an io.Writer that sends data to the server.
@@ -300,10 +304,7 @@ func (con *SliverClient) logCommand(args []string) ([]string, error) {
 }
 
 func (con *SliverClient) setupAsciicastRecord(logFile *os.File, server io.Writer) {
-	x, y, err := term.GetSize(int(os.Stdin.Fd()))
-	if err != nil {
-		x, y = 80, 80
-	}
+	x, y := SafeTerminalSize(int(os.Stdin.Fd()), 80, 80)
 
 	// Save the asciicast to the server and a local file.
 	destinations := io.MultiWriter(logFile, server)
@@ -335,6 +336,20 @@ func (con *SliverClient) setupAsciicastRecord(logFile *os.File, server io.Writer
 	con.stdoutSyncAcks = map[uint64]chan struct{}{}
 
 	go con.copyStdoutPipe(r, mw, done)
+}
+
+func SafeTerminalSize(fd int, fallbackWidth, fallbackHeight int) (int, int) {
+	width, height, err := term.GetSize(fd)
+	if err != nil {
+		width, height = fallbackWidth, fallbackHeight
+	}
+	if width < minTerminalWidth || width > maxTerminalWidth {
+		width = fallbackWidth
+	}
+	if height < minTerminalHeight || height > maxTerminalHeight {
+		height = fallbackHeight
+	}
+	return width, height
 }
 
 func buildStdoutSyncFrame(marker []byte, seq uint64) []byte {

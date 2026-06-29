@@ -27,7 +27,6 @@ import (
 	"github.com/bishopfox/sliver/client/forms"
 	"github.com/jedib0t/go-pretty/v6/table"
 	"github.com/jedib0t/go-pretty/v6/text"
-	"golang.org/x/term"
 )
 
 var (
@@ -183,8 +182,8 @@ func PaginateTable(tw table.Writer, skipPages int, overflow bool, interactive bo
 	lineCount := strings.Count(renderedTable, "\n")
 	if !overflow || con.Settings.AlwaysOverflow {
 		// Only paginate if the number of lines is at least 2x the terminal height
-		width, height, err := term.GetSize(0)
-		if err == nil && 2*height < lineCount {
+		width, height := console.SafeTerminalSize(0, 120, 30)
+		if 2*height < lineCount {
 			if 7 < height {
 				tw.SetPageSize(height - 6)
 				tw.SetAllowedRowLength(width)

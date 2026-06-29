@@ -41,8 +41,9 @@ const (
 	mb = kb * 1024
 	gb = mb * 1024
 
-	// ClientMaxReceiveMessageSize - Max gRPC message size ~2Gb
-	ClientMaxReceiveMessageSize = (2 * gb) - 1 // 2Gb - 1 byte
+	// ClientMaxReceiveMessageSize caps client-side gRPC responses so one bad
+	// stream cannot retain enough memory to take down the operator workstation.
+	ClientMaxReceiveMessageSize = 128 * mb
 
 	defaultTimeout = time.Duration(10 * time.Second)
 )

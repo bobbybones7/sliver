@@ -32,7 +32,6 @@ import (
 	"github.com/bishopfox/sliver/protobuf/commonpb"
 	"github.com/jedib0t/go-pretty/v6/table"
 	"github.com/spf13/cobra"
-	"golang.org/x/term"
 )
 
 // SessionsCmd - Display/interact with sessions.
@@ -127,10 +126,7 @@ func SessionsCmd(cmd *cobra.Command, con *console.SliverClient, args []string) {
 
 // PrintSessions - Print the current sessions.
 func PrintSessions(sessions map[string]*clientpb.Session, filter string, filterRegex *regexp.Regexp, con *console.SliverClient) {
-	width, _, err := term.GetSize(0)
-	if err != nil {
-		width = 999
-	}
+	width, _ := console.SafeTerminalSize(0, 120, 30)
 
 	tw := table.NewWriter()
 	tw.SetStyle(settings.GetTableStyle(con))

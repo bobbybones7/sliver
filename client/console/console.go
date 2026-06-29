@@ -48,6 +48,7 @@ import (
 	"github.com/reeflective/readline"
 	"github.com/spf13/cobra"
 	"golang.org/x/exp/slog"
+	"golang.org/x/term"
 	"google.golang.org/grpc"
 	"google.golang.org/protobuf/proto"
 )
@@ -179,7 +180,8 @@ func StartClient(con *SliverClient, rpc rpcpb.SliverRPCClient, grpcConn *grpc.Cl
 	resetTerminalInputModes()
 	defer resetTerminalInputModes()
 
-	con.IsCLI = !run
+	interactiveTTY := run && isInteractiveTerminal()
+	con.IsCLI = !interactiveTTY
 	con.serverCmds = serverCmds
 	con.sliverCmds = sliverCmds
 
@@ -232,11 +234,15 @@ func StartClient(con *SliverClient, rpc rpcpb.SliverRPCClient, grpcConn *grpc.Cl
 		con.printf = originalPrintf
 	}
 
-	if !con.IsCLI {
+	if interactiveTTY {
 		return con.App.Start()
 	}
 
 	return nil
+}
+
+func isInteractiveTerminal() bool {
+	return term.IsTerminal(int(os.Stdin.Fd())) && term.IsTerminal(int(os.Stdout.Fd()))
 }
 
 func (con *SliverClient) runRCScript(serverCmds, sliverCmds console.Commands, rcScript string) {
