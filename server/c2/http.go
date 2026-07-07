@@ -531,9 +531,13 @@ func (s *SliverHTTPC2) authenticatedHandler(resp http.ResponseWriter, req *http.
 		return
 	}
 
-	encoder, err := getEncoder(req.URL, c2Config)
+	// Pass nil so getNoncesFromURL uses length=0 (try all query params).
+	// Custom profiles use variable-length nonce param names (e.g. "with_member")
+	// that don't match c2Config.ImplantConfig.NonceQueryLength (default=1).
+	encoder, err := getEncoder(req.URL, nil)
 	if err != nil {
 		s.closeHandler(resp, req, session)
+		return
 	}
 
 	if req.Method == http.MethodPost {
