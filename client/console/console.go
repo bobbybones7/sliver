@@ -1103,11 +1103,7 @@ func (s *ActiveTarget) Set(session *clientpb.Session, beacon *clientpb.Beacon) {
 		}
 	}
 
-	if s.con.IsCLI {
-		return
-	}
-
-	// Update menus, prompts and commands
+	// Update menus, prompts and commands (also needed for RC scripts in CLI mode)
 	if s.con.App.ActiveMenu().Name() != consts.ImplantMenu {
 		s.con.App.SwitchMenu(consts.ImplantMenu)
 	}

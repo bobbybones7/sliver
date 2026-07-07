@@ -580,6 +580,7 @@ func (s *SliverHTTPC2) startSessionHandler(resp http.ResponseWriter, req *http.R
 		s.defaultHandler(resp, req)
 		return
 	}
+	data = stripLenPrefix(data)
 	if len(data) < 32 {
 		httpLog.Warn("Invalid data length")
 		s.defaultHandler(resp, req)
@@ -726,6 +727,7 @@ func (s *SliverHTTPC2) readReqBody(httpSession *HTTPSession, resp http.ResponseW
 		s.defaultHandler(resp, req)
 		return nil, ErrDecodeFailed
 	}
+	data = stripLenPrefix(data)
 	plaintext, err := httpSession.CipherCtx.Decrypt(data)
 	if err != nil {
 		httpLog.Warnf("Decryption failure %s", err)
@@ -733,6 +735,19 @@ func (s *SliverHTTPC2) readReqBody(httpSession *HTTPSession, resp http.ResponseW
 		return nil, ErrDecryptFailed
 	}
 	return plaintext, err
+}
+
+// stripLenPrefix removes the 4-byte LE length prefix added by the implant's pad_body.
+// Returns the original slice unchanged if it is too short or the length field is out of range.
+func stripLenPrefix(data []byte) []byte {
+	if len(data) < 4 {
+		return data
+	}
+	realLen := uint32(data[0]) | uint32(data[1])<<8 | uint32(data[2])<<16 | uint32(data[3])<<24
+	if 4+int(realLen) <= len(data) {
+		return data[4 : 4+realLen]
+	}
+	return data[4:]
 }
 
 func decodeReqBodyWithMaxLen(encoder sliverEncoders.Encoder, body []byte, maxDecodedLen int64) ([]byte, error) {
