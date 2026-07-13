@@ -124,7 +124,7 @@ func ImplantBuilds() (*clientpb.ImplantBuilds, error) {
 		}
 		pbBuilds.Configs[dbBuild.Name] = config
 
-		resource, err := ResourceIDByName(dbBuild.Name)
+		resource, err := implantBuildResourceID(dbBuild, ResourceIDByName)
 		if err != nil {
 			return nil, err
 		}
@@ -134,6 +134,18 @@ func ImplantBuilds() (*clientpb.ImplantBuilds, error) {
 	}
 
 	return pbBuilds, err
+}
+
+type resourceIDLookup func(string) (*clientpb.ResourceID, error)
+
+func implantBuildResourceID(build *models.ImplantBuild, lookup resourceIDLookup) (*clientpb.ResourceID, error) {
+	resource, err := lookup(build.Name)
+	if errors.Is(err, ErrRecordNotFound) {
+		// External builders historically did not create resource_ids rows. Keep
+		// those builds listable while preserving their stored implant ID.
+		return &clientpb.ResourceID{Name: build.Name, Value: build.ImplantID}, nil
+	}
+	return resource, err
 }
 
 // SaveImplantBuild
