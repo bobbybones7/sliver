@@ -118,9 +118,12 @@ func ImplantBuilds() (*clientpb.ImplantBuilds, error) {
 		Staged:      map[string]bool{},
 	}
 	for _, dbBuild := range builds {
-		config, err := ImplantConfigByID(dbBuild.ImplantConfigID.String())
+		config, err := implantBuildConfig(dbBuild, ImplantConfigByID)
 		if err != nil {
 			return nil, err
+		}
+		if config == nil {
+			continue
 		}
 		pbBuilds.Configs[dbBuild.Name] = config
 
@@ -137,6 +140,17 @@ func ImplantBuilds() (*clientpb.ImplantBuilds, error) {
 }
 
 type resourceIDLookup func(string) (*clientpb.ResourceID, error)
+
+type implantConfigLookup func(string) (*clientpb.ImplantConfig, error)
+
+func implantBuildConfig(build *models.ImplantBuild, lookup implantConfigLookup) (*clientpb.ImplantConfig, error) {
+	config, err := lookup(build.ImplantConfigID.String())
+	if errors.Is(err, ErrRecordNotFound) {
+		// Ignore orphan rows left by interrupted or legacy external builds.
+		return nil, nil
+	}
+	return config, err
+}
 
 func implantBuildResourceID(build *models.ImplantBuild, lookup resourceIDLookup) (*clientpb.ResourceID, error) {
 	resource, err := lookup(build.Name)
